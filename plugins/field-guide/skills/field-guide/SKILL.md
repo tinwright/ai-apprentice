@@ -72,7 +72,7 @@ Then run the `check_page` tool on the file and fix everything it reports. Run it
 
 ## 5. Review, then publish
 
-Skip the review on a quiet run. Otherwise run an adversarial review in a subagent that gets the page file and the research reports, not your conclusions. It checks each code claim against the repo, each history date against its commit or PR, each roadmap date against its source, each vocabulary definition against its URL, and that the diagrams match the code. Fold in the fixes and run `check_page` again.
+Skip the review on a quiet run. Otherwise run an adversarial review in a subagent that gets the page file and the research reports, not your conclusions. It checks each code claim against the repo, each step of the trace by reading the functions it names (call chains are where research overstates most), each history date against its commit or PR, each roadmap item against the source the page names for it, each vocabulary definition against its URL (a source that doesn't cover the term makes it local), and that the diagrams match the code. Fold in the fixes and run `check_page` again.
 
 Publish:
 
