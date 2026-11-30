@@ -10,56 +10,96 @@
       "source": "./plugins/example",
       "description": "A starting point: a mod with one slash command (/example) that says hello.",
       "category": "Mod",
-      "tags": ["mod", "example"]
+      "tags": [
+        "mod",
+        "example"
+      ]
     },
     {
       "name": "current-affairs",
       "source": "./plugins/current-affairs",
       "description": "Panes of your recent Claude Code sessions across all projects: grouped by repo and GitHub issue or branch with what each piece of work cost (/work), with this session's context and usage limits, and last week's activity and hours worked, with trends (/timeline).",
       "category": "Mod",
-      "tags": ["mod", "dashboard", "sessions", "usage"]
+      "tags": [
+        "mod",
+        "dashboard",
+        "sessions",
+        "usage"
+      ]
     },
     {
       "name": "clawd-buddy",
       "source": "./plugins/clawd-buddy",
       "description": "A little pixel Clawd above your prompt who reacts to what Claude is doing: thinks, types, waves for approval, sips coffee in the morning and sleeps at night.",
       "category": "Mod",
-      "tags": ["mod", "companion", "fun"]
+      "tags": [
+        "mod",
+        "companion",
+        "fun"
+      ]
     },
     {
       "name": "skywatch",
       "source": "./plugins/skywatch",
       "description": "A sky behind the chat that follows the sun where you are, with a small sun or a moon in its real phase. It draws only the sky and leaves the space above the prompt free, so it sits alongside Clawd Buddy or any other mod there.",
       "category": "Mod",
-      "tags": ["mod", "theme"]
+      "tags": [
+        "mod",
+        "theme"
+      ]
     },
     {
       "name": "pixel-buddy",
       "source": "./plugins/pixel-buddy",
       "description": "A pixel buddy above your prompt that Claude designs from your description or a picture, then animates as it thinks, types, waves for approval and sleeps at night.",
       "category": "Mod",
-      "tags": ["mod", "companion", "fun"]
+      "tags": [
+        "mod",
+        "companion",
+        "fun"
+      ]
     },
     {
       "name": "vim-look",
       "source": "./plugins/vim-look",
       "description": "A Vim look for Claude Code: dark terminal grays, monospace everywhere, tildes down the gutter, a live NORMAL, INSERT and COMMAND status line above the prompt, and :w, :q and :wq that answer the way Vim would.",
       "category": "Mod",
-      "tags": ["mod", "theme", "fun"]
+      "tags": [
+        "mod",
+        "theme",
+        "fun"
+      ]
     },
     {
       "name": "anaglyph-look",
       "source": "./plugins/anaglyph-look",
       "description": "A dark theme with a 3D scene behind the chat for red-cyan glasses: an arena of tanks and beacons that follows what Claude is doing, or a grid with floating shapes, and a calibration step that tunes the colors to your glasses.",
       "category": "Mod",
-      "tags": ["mod", "theme", "fun"]
+      "tags": [
+        "mod",
+        "theme",
+        "fun"
+      ]
     },
     {
       "name": "write-like-me",
       "source": "./plugins/write-like-me",
       "description": "Teach Claude to write like you: point it at your blog, notes, docs and chats, and it builds a skill in your own voice, plus a short version for other AI tools.",
       "category": "Skill",
-      "tags": ["skill", "writing", "voice"]
+      "tags": [
+        "skill",
+        "writing",
+        "voice"
+      ]
+    },
+    {
+      "name": "tezcatl",
+      "source": "./plugins/tezcatl",
+      "description": "A journal Claude keeps in your Obsidian vault: after your Claude Code sessions, it writes first-person notes on what it worked on with you, what it got wrong and what it wants to remember.",
+      "category": "Mod",
+      "tags": [
+        "mod"
+      ]
     }
   ]
 }
