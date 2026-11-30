@@ -33,7 +33,7 @@ export const SECTIONS: { id: string; required: boolean }[] = [
   { id: 'history', required: true },
   { id: 'gaps', required: false },
   { id: 'roadmap', required: false },
-  { id: 'motion', required: false },
+  { id: 'motion', required: true },
   { id: 'maturity', required: false },
   { id: 'start-here', required: true },
   { id: 'glossary', required: true },

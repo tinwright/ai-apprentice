@@ -41,12 +41,12 @@ test('a page with the required sections, valid blocks and matching terms holds t
 })
 
 test('optional sections may appear, in their place', () => {
-  const ids = ['short-version', 'names', 'anatomy', 'trace', 'terms', 'history', 'roadmap', 'start-here', 'glossary', 'changelog']
+  const ids = ['short-version', 'names', 'anatomy', 'trace', 'terms', 'history', 'roadmap', 'motion', 'start-here', 'glossary', 'changelog']
   expect(checkPage(page({ sections: ids }))).toEqual([])
 })
 
 test('a missing required section and a section out of order are both reported', () => {
-  const ids = ['short-version', 'trace', 'anatomy', 'terms', 'start-here', 'glossary', 'changelog']
+  const ids = ['short-version', 'trace', 'anatomy', 'terms', 'motion', 'start-here', 'glossary', 'changelog']
   const problems = checkPage(page({ sections: ids }))
   expect(problems).toContain('missing the required section #history')
   expect(problems.some(p => p.startsWith('sections are out of order'))).toBe(true)

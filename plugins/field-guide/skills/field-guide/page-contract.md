@@ -17,7 +17,7 @@ Each is a `<section id="…">` with that id. ✓ Required ones must be there, an
 | `history` | **How it got here**: a timeline of eras and the decisions between them, with dates, people and links to commits, PRs and ADRs. | yes |
 | `gaps` | **Gaps this vocabulary exposes.** | |
 | `roadmap` | **Where it's going**: phases with status and date, and the decisions still open. | |
-| `motion` | **Motion diagrams**: how work flows today, and after the roadmap. | |
+| `motion` | **Motion diagrams**: the trace's request or change moving through the parts today, animated (processes, queues, data in flight), resting in a readable frame when motion is reduced. Add an "after the roadmap" view only when the roadmap changes the flow; otherwise say it doesn't. | yes |
 | `maturity` | **Compared to others**: this subject (today, after the roadmap) against comparable systems, with the criteria that would move each rating. | |
 | `start-here` | **Start here**: files to read first, commands to build, test and run it, where to ask. | yes |
 | `glossary` | **Glossary**: every term on the page, filterable, built from the same data as the hover cards. | yes |

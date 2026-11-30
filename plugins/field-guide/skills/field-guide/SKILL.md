@@ -57,6 +57,7 @@ From the reports, write (Build) or diff (Refresh) these, each item with its evid
 - **History**: eras, each with its dates, the decisions that ended or started it, and who made them.
 - **Gaps**: concepts the vocabulary has that this subject lacks or only half has.
 - **Roadmap**: phases with status and date, each mapped to the vocabulary it introduces. Only from sources; never invent one.
+- **Motion**: what moves when the trace runs (the request, processes started, data in flight, waits), and whether the roadmap changes it.
 - **Maturity**: this subject today and after the roadmap, against the comparable systems.
 - **Start here**: the first files to read, the commands that build, test and run it, and where to ask.
 
