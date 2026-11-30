@@ -65,7 +65,7 @@ Refresh: list each change as added, changed or removed, with the source that cau
 
 ## 4. Write the page
 
-Load the `artifact-design` skill if the session has it, and `artifact-diagramming` for the anatomy and motion diagrams. Build: write a new file in the scratchpad (or at the agreed path) from the twin's structure or the contract. Refresh: edit the saved page file in place, touching only the sections whose lists changed; keep unchanged prose as it is. A quiet run edits only the meta block and adds a "no material change" changelog line. Title a new page "<subject> field guide", so later runs can find it.
+Load the `artifact-design` and `artifact-diagramming` skills if the session has them (they ship with Claude Code's Artifact tool). Without them, draw the anatomy and motion diagrams as inline SVG: colours from the page's theme tokens so both light and dark work, a label on every arrow, motion in CSS that rests in a readable frame under `prefers-reduced-motion`, and a caption stating what the picture shows. Build: write a new file in the scratchpad (or at the agreed path) from the twin's structure or the contract. Refresh: edit the saved page file in place, touching only the sections whose lists changed; keep unchanged prose as it is. A quiet run edits only the meta block and adds a "no material change" changelog line. Title a new page "<subject> field guide", so later runs can find it.
 
 Follow [page-contract.md](page-contract.md): every vocabulary term in the prose wrapped for hover, every wrapped term in the glossary, the meta block's watermarks advanced for the lanes that ran (skipped lanes keep theirs), a changelog line added.
 
