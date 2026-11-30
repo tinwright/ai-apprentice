@@ -1,0 +1,34 @@
+{
+  "name": "house-rules",
+  "displayName": "House Rules",
+  "description": "Opinionated team workflow for GitHub: issue-first worktrees, draft PRs with a review guide, verified reviews, and working rules Claude follows every session.",
+  "author": { "name": "tinwright" },
+  "userConfig": {
+    "tracker": {
+      "type": "string",
+      "title": "Issue tracker",
+      "description": "github: branches are named after GitHub issues. none: no issue needed.",
+      "options": ["github", "none"],
+      "default": "github"
+    },
+    "branchNaming": {
+      "type": "string",
+      "title": "Branch names",
+      "description": "issue-slug: 123-fix-login. issue: 123.",
+      "options": ["issue-slug", "issue"],
+      "default": "issue-slug"
+    },
+    "statusLine": {
+      "type": "string",
+      "title": "Waiting-on-you label",
+      "description": "The label of the line Claude ends each turn with, listing what waits on you.",
+      "default": "Needs you:"
+    },
+    "voiceSkill": {
+      "type": "string",
+      "title": "Voice skill",
+      "description": "A skill Claude loads before drafting anything sent under your name, such as one made with write-like-me. Empty for none.",
+      "default": ""
+    }
+  }
+}
