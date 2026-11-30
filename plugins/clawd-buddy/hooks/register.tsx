@@ -3,7 +3,7 @@ import type { EngineInterface, Register, RenderInput } from 'claude-code'
 
 import type { Activity, Moment, Waiting } from '../types'
 import {
-  ALT, BODY, CAPTION, COFFEE_BREAK_MS, DEMO, DEMO_MS, DOZE_AFTER_MS, H, HELPER_STALE_MS,
+  ALT, ASK_GRACE_MS, BODY, CAPTION, COFFEE_BREAK_MS, DEMO, DEMO_MS, DOZE_AFTER_MS, H, HELPER_STALE_MS,
   HOLD_MS, IMPATIENT_AFTER_MS, MINI_W, MIN_POSE_MS, MOMENT_MIN_MS, OOPS_COOLDOWN_MS, PROUD_TURN_MS, PUSH_RE,
   STRETCH_TURN_MS, TEST_RE, U, W, YOOHOO_MS,
   activityFor, choosePose, fridayAt, isPing, minis, phaseAt, scene,
@@ -130,14 +130,45 @@ async function yieldMoment($: EngineInterface) {
 
 // ── Waiting on the person ──────────────────────────────────────────────────
 // The wave shows only while a person is asked: a permission prompt or a
-// question. tool.check's "ask" alone isn't enough (auto mode's classifier
-// settles it with nobody asked), so asks are remembered until a prompt shows.
-const ANY_TOOL = '*'
+// question. The classic PermissionRequest and Notification events would say
+// when a prompt shows, but Claude Code's built-in cc-plugin-sec-default skips
+// them for user-tier plugins, so the wave comes from tool.check's "ask"
+// instead. In auto mode that ask goes to the classifier first, and tool.judge
+// fires for the call right after: the wave waits ASK_GRACE_MS for it, so a
+// call the classifier settles never waves.
+// A question has its own pose, from tool.call, and is never a permission ask.
+const NOT_A_QUESTION = /^(?!AskUserQuestion$)/
 let waitingFor: string | undefined
-const pendingAsks = new Map<string, string>() // tool_use_id → tool name
+const askTimers = new Map<string, () => void>() // tool_use_id → cancels its wave
+const asked = new Set<string>() // calls a person is being asked about, oldest first
+
+function forgetAsk(id: string) {
+  askTimers.get(id)?.()
+  askTimers.delete(id)
+}
+
+function forgetAsks() {
+  for (const cancel of askTimers.values()) cancel()
+  askTimers.clear()
+  asked.clear()
+}
+
+async function wave($: EngineInterface, id: string) {
+  asked.add(id)
+  await setWaiting($, 'approval', id)
+}
+
+/** The call's wait is over; another call still asked about keeps the wave. */
+async function endAsk($: EngineInterface, id: string) {
+  forgetAsk(id)
+  asked.delete(id)
+  if (waitingFor !== id) return
+  const other: string | undefined = asked.values().next().value
+  await setWaiting($, other ? 'approval' : 'none', other)
+}
 
 async function setWaiting($: EngineInterface, w: Waiting, owner?: string) {
-  waitingFor = w === 'none' ? undefined : (owner ?? ANY_TOOL)
+  waitingFor = w === 'none' ? undefined : owner
   if (w !== 'question') stopQuestion?.()
   await update($, waiting, prev => (prev === w ? prev : w))
   if (w === 'question') {
@@ -146,12 +177,6 @@ async function setWaiting($: EngineInterface, w: Waiting, owner?: string) {
       void update($, waiting, prev => (prev === 'question' ? 'impatient' : prev))
     }).cancel
   }
-}
-
-/** The newest pending ask for this tool, else the newest of any. */
-function askFor(tool?: string): string | undefined {
-  const asks = [...pendingAsks]
-  return (asks.reverse().find(([, t]) => t === tool) ?? asks[0])?.[0]
 }
 
 // ── Helpers (mini Clawds) ────────────────────────────────────────────────────
@@ -203,7 +228,7 @@ export const register: Register = on => {
     stopActivity?.()
     shownActivity = 'none'
     await update($, activity, () => 'none')
-    pendingAsks.clear()
+    forgetAsks()
     await setWaiting($, 'none')
     stopMoment?.()
     isCompacting = false
@@ -267,7 +292,7 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     if (isPing(e.origin, e.text)) await yoohoo($)
     await touch($)
-    pendingAsks.clear()
+    forgetAsks()
     await setWaiting($, 'none')
     return next(e)
   })
@@ -299,7 +324,7 @@ export const register: Register = on => {
       isTurnRunning = false
       running.clear()
       await setActivity($)
-      pendingAsks.clear()
+      forgetAsks()
       await setWaiting($, 'none')
       await touch($)
       const took = (await $.clock.now()) - turnStartedAt
@@ -317,10 +342,7 @@ export const register: Register = on => {
       try {
         return await next(e)
       } finally {
-        if (e.tool_use_id) {
-          pendingAsks.delete(e.tool_use_id)
-          if (waitingFor === e.tool_use_id) await setWaiting($, 'none')
-        }
+        if (e.tool_use_id) await endAsk($, e.tool_use_id)
       }
     }
 
@@ -350,35 +372,40 @@ export const register: Register = on => {
       return result
     } finally {
       running.delete(id)
-      pendingAsks.delete(id)
       await setActivity($)
       await touch($)
       // Only the call Clawd is waiting on ends the wait, not a parallel one finishing.
-      if (waitingFor === id || waitingFor === ANY_TOOL) await setWaiting($, 'none')
+      await endAsk($, id)
     }
   })
 
-  // An ask is remembered, not shown: it may never reach a person.
-  on('tool.check', async ($, e, next) => {
+  // An ask that a person answers → wave, owned by the call it's about, after
+  // the grace in which auto mode's classifier may claim it instead.
+  on('tool.check', { tool: NOT_A_QUESTION }, async ($, e, next) => {
     const result = await next(e)
-    if (e.tool_use_id && result.decision === 'ask') pendingAsks.set(e.tool_use_id, e.tool)
+    const id = e.tool_use_id
+    if (id && result.decision === 'ask' && e.approver) {
+      forgetAsk(id)
+      askTimers.set(id, $.clock.after(ASK_GRACE_MS, () => {
+        askTimers.delete(id)
+        void wave($, id)
+      }).cancel)
+    }
     return result
   })
 
-  // A person is being asked → wave, owned by the call it's about.
-  on('classic.PermissionRequest', async ($, e, next) => {
-    await setWaiting($, 'approval', askFor(e.tool_name))
-    return next(e)
+  // The classifier is deciding, nobody is asked; with no verdict ("ask") the
+  // call goes to a person after all.
+  on('tool.judge', async ($, e, next) => {
+    await endAsk($, e.tool_use_id)
+    const result = await next(e)
+    if (result.decision === 'ask' && e.approver) await wave($, e.tool_use_id)
+    return result
   })
 
-  on('classic.Notification', async ($, e, next) => {
-    if (e.notification_type === 'permission_prompt' && waitingFor === undefined) await setWaiting($, 'approval', askFor())
-    return next(e)
-  })
-
-  on('classic.PermissionDenied', async ($, e, next) => {
-    pendingAsks.delete(e.tool_use_id)
-    if (waitingFor === e.tool_use_id) await setWaiting($, 'none')
+  // Allowed and about to run: whoever was asked has answered.
+  on('tool.run', { tool: NOT_A_QUESTION }, async ($, e, next) => {
+    if (e.tool_use_id) await endAsk($, e.tool_use_id)
     return next(e)
   })
 
