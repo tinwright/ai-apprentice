@@ -1,0 +1,6 @@
+{
+  "name": "field-guide",
+  "displayName": "Field Guide",
+  "description": "A field guide to a codebase you're new to: its words mapped to the field's standard vocabulary, diagrams of how it works, its history and where it's going, on one page with hover definitions, refreshed as the code moves.",
+  "author": { "name": "tinwright" }
+}
