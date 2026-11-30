@@ -136,11 +136,11 @@ async function yieldMoment($: EngineInterface) {
 // instead. In auto mode that ask goes to the classifier first, and tool.judge
 // fires for the call right after: the wave waits ASK_GRACE_MS for it, so a
 // call the classifier settles never waves.
-const ANY_TOOL = '*'
 // A question has its own pose, from tool.call, and is never a permission ask.
 const NOT_A_QUESTION = /^(?!AskUserQuestion$)/
 let waitingFor: string | undefined
 const askTimers = new Map<string, () => void>() // tool_use_id → cancels its wave
+const asked = new Set<string>() // calls a person is being asked about, oldest first
 
 function forgetAsk(id: string) {
   askTimers.get(id)?.()
@@ -150,15 +150,25 @@ function forgetAsk(id: string) {
 function forgetAsks() {
   for (const cancel of askTimers.values()) cancel()
   askTimers.clear()
+  asked.clear()
 }
 
+async function wave($: EngineInterface, id: string) {
+  asked.add(id)
+  await setWaiting($, 'approval', id)
+}
+
+/** The call's wait is over; another call still asked about keeps the wave. */
 async function endAsk($: EngineInterface, id: string) {
   forgetAsk(id)
-  if (waitingFor === id) await setWaiting($, 'none')
+  asked.delete(id)
+  if (waitingFor !== id) return
+  const other: string | undefined = asked.values().next().value
+  await setWaiting($, other ? 'approval' : 'none', other)
 }
 
 async function setWaiting($: EngineInterface, w: Waiting, owner?: string) {
-  waitingFor = w === 'none' ? undefined : (owner ?? ANY_TOOL)
+  waitingFor = w === 'none' ? undefined : owner
   if (w !== 'question') stopQuestion?.()
   await update($, waiting, prev => (prev === w ? prev : w))
   if (w === 'question') {
@@ -362,11 +372,10 @@ export const register: Register = on => {
       return result
     } finally {
       running.delete(id)
-      forgetAsk(id)
       await setActivity($)
       await touch($)
       // Only the call Clawd is waiting on ends the wait, not a parallel one finishing.
-      if (waitingFor === id || waitingFor === ANY_TOOL) await setWaiting($, 'none')
+      await endAsk($, id)
     }
   })
 
@@ -379,7 +388,7 @@ export const register: Register = on => {
       forgetAsk(id)
       askTimers.set(id, $.clock.after(ASK_GRACE_MS, () => {
         askTimers.delete(id)
-        void setWaiting($, 'approval', id)
+        void wave($, id)
       }).cancel)
     }
     return result
@@ -390,7 +399,7 @@ export const register: Register = on => {
   on('tool.judge', async ($, e, next) => {
     await endAsk($, e.tool_use_id)
     const result = await next(e)
-    if (result.decision === 'ask' && e.approver) await setWaiting($, 'approval', e.tool_use_id)
+    if (result.decision === 'ask' && e.approver) await wave($, e.tool_use_id)
     return result
   })
 

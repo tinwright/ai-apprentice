@@ -247,6 +247,22 @@ test('an ask put to a person makes him wave, until the call is allowed and runs'
   expect(await caption($, /needs your OK/)).toBe(undefined)
 })
 
+test('with two helpers asked, the wave lasts until neither is', async ($, on) => {
+  const clock = await boot($, on, undefined, () => {
+    on('tool.check', () => ({ decision: 'ask' }))
+    on('tool.run', () => ({ result: {} }))
+  })
+  await check($, 'b1', 'person')
+  await clock.advance(ASK_GRACE_MS)
+  await check($, 'b2', 'person')
+  await clock.advance(ASK_GRACE_MS)
+
+  await $.tool.run({ tool: 'Bash', tool_use_id: 'b2', agentId: 'a2', command: 'rm -rf build' } as never)
+  expect(await caption($, /needs your OK/)).toBe('needs your OK')
+  await $.tool.run({ tool: 'Bash', tool_use_id: 'b1', agentId: 'a1', command: 'rm -rf build' } as never)
+  expect(await caption($, /needs your OK/)).toBe(undefined)
+})
+
 test('a call auto mode\'s classifier settles never waves', async ($, on) => {
   const clock = await boot($, on, undefined, () => {
     on('tool.check', () => ({ decision: 'ask' }))
