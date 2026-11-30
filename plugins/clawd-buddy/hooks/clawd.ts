@@ -22,6 +22,7 @@ export const HOLD_MS = 1000 // a finished tool's pose stays this long before he 
 export const MIN_POSE_MS = 600 // a new activity shows at least this long before another replaces it
 export const MOMENT_MIN_MS = 1200 // a reaction shows at least this long before new work ends it
 export const OOPS_COOLDOWN_MS = 8000 // at most one "oops!" per this long
+export const ASK_GRACE_MS = 500 // an ask waits this long for auto mode's classifier to claim it before he waves
 export const HELPER_STALE_MS = 10 * 60_000 // a workflow agent unseen this long is dropped
 
 export function phaseAt(ms: number): Phase {

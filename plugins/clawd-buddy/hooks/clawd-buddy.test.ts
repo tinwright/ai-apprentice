@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { DEMO_MS, HOLD_MS, MOMENT_MIN_MS, activityFor, choosePose, fridayAt, isPing, minis, phaseAt, scene } from './clawd'
+import { ASK_GRACE_MS, DEMO_MS, HOLD_MS, MOMENT_MIN_MS, activityFor, choosePose, fridayAt, isPing, minis, phaseAt, scene } from './clawd'
 
 const at = (day: number, hours: number, minutes = 0) => new Date(2026, 10, day, hours, minutes).getTime()
 
@@ -228,18 +228,55 @@ test('only failing commands say oops, and not over and over', async ($, on) => {
   expect(await caption($, /oops/)).toBe(undefined)
 })
 
-test('the wave shows only while a person is asked, and ends with that call', async ($, on) => {
-  const bash = pending()
-  await boot($, on, e => (e.tool === 'Bash' ? bash.promise : { result: {} }), () => on('classic.PermissionRequest', () => ({})))
+/** The permission check of a real call, as the engine raises it, answered by `verdict` beneath. */
+const check = ($: Engine, id: string, approver?: 'person' | 'host') =>
+  $.tool.check({ tool: 'Bash', input: { command: 'rm -rf build' }, tool_use_id: id, approver } as never)
 
-  const running = $.tool.call({ tool: 'Bash', tool_use_id: 'b1', command: 'rm -rf build' } as never)
+test('an ask put to a person makes him wave, until the call is allowed and runs', async ($, on) => {
+  const clock = await boot($, on, undefined, () => {
+    on('tool.check', () => ({ decision: 'ask' }))
+    on('tool.run', () => ({ result: {} }))
+  })
+  await check($, 'b1', 'person')
   expect(await caption($, /needs your OK/)).toBe(undefined)
 
-  await $.classic.PermissionRequest({ tool_name: 'Bash', tool_input: { command: 'rm -rf build' } } as never)
+  await clock.advance(ASK_GRACE_MS)
   expect(await caption($, /needs your OK/)).toBe('needs your OK')
 
-  bash.done()
-  await running
+  await $.tool.run({ tool: 'Bash', tool_use_id: 'b1', command: 'rm -rf build' } as never)
+  expect(await caption($, /needs your OK/)).toBe(undefined)
+})
+
+test('a call auto mode\'s classifier settles never waves', async ($, on) => {
+  const clock = await boot($, on, undefined, () => {
+    on('tool.check', () => ({ decision: 'ask' }))
+    on('tool.judge', () => ({ decision: 'allow' }))
+  })
+  await check($, 'b1', 'person')
+  await $.tool.judge({ tool: 'Bash', input: {}, tool_use_id: 'b1', approver: 'person' } as never)
+  await clock.advance(ASK_GRACE_MS * 2)
+  expect(await caption($, /needs your OK/)).toBe(undefined)
+})
+
+test('a classifier with no verdict hands the call to the person, who gets a wave', async ($, on) => {
+  await boot($, on, undefined, () => {
+    on('tool.check', () => ({ decision: 'ask' }))
+    on('tool.judge', () => ({ decision: 'ask' }))
+  })
+  await check($, 'b1', 'person')
+  await $.tool.judge({ tool: 'Bash', input: {}, tool_use_id: 'b1', approver: 'person' } as never)
+  expect(await caption($, /needs your OK/)).toBe('needs your OK')
+})
+
+test('no wave where nobody can be asked, or once the asked call ends', async ($, on) => {
+  const clock = await boot($, on, undefined, () => on('tool.check', () => ({ decision: 'ask' })))
+  await check($, 'b1')
+  await clock.advance(ASK_GRACE_MS)
+  expect(await caption($, /needs your OK/)).toBe(undefined)
+
+  await check($, 'b2', 'host')
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'b2', command: 'rm -rf build' } as never)
+  await clock.advance(ASK_GRACE_MS)
   expect(await caption($, /needs your OK/)).toBe(undefined)
 })
 
