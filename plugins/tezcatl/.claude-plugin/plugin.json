@@ -1,0 +1,6 @@
+{
+  "name": "tezcatl",
+  "displayName": "Tezcatl",
+  "description": "A journal Claude keeps in your Obsidian vault: after your Claude Code sessions, it writes first-person notes on what it worked on with you, what it got wrong and what it wants to remember.",
+  "author": { "name": "tinwright" }
+}
