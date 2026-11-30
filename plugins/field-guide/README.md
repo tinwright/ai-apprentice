@@ -2,7 +2,7 @@
 
 🇫🇷 [Français](README.fr.md) · 🇪🇸 [Español](README.es.md)
 
-A field guide to a codebase you're new to: its words mapped to the field's standard vocabulary, diagrams of how it works, its history and where it's going, on one page with hover definitions, refreshed as the code moves.
+A field guide to a codebase you're new to: its words mapped to the field's standard vocabulary, diagrams of how it works, its history and where it's going, on one page with hover definitions that you refresh as the code moves.
 
 ## Install
 
@@ -36,9 +36,9 @@ the web) and writes one page:
 Every claim links to its evidence: a file, a commit, a ticket or a source. A `check_page` tool
 checks the page before it's published, and a second Claude reviews it against the research.
 
-With claude.ai's Artifacts it's published as a private page you can share; otherwise it's one
+When your session can publish Artifacts, it's a private page you can share; otherwise it's one
 HTML file. Run `/field-guide` again with the page's link to refresh it: Claude reads only what
-changed since last time, and can do this on a schedule.
+changed since last time. It also offers to set that up on a schedule.
 
 It only reads: it never posts, comments or edits anything in the sources, leaves private chats
 out, and never puts internal code names in web searches.

@@ -42,39 +42,65 @@ export const SECTIONS: { id: string; required: boolean }[] = [
 
 type JsonBlock = { found: false } | { found: true; value: unknown } | { found: true; error: string }
 
+/** A tag's attributes, quoted either way or bare, by lower-case name. */
+function attributes(source: string): Map<string, string> {
+  const found = new Map<string, string>()
+  for (const m of source.matchAll(/([^\s"'=<>/]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g))
+    found.set(m[1].toLowerCase(), m[2] ?? m[3] ?? m[4])
+  return found
+}
+
+/** The page's markup without scripts, styles and comments, whose text only looks like tags. */
+const markupOf = (html: string) =>
+  html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+
+/** Every opening tag's attributes, in page order. */
+const tagsOf = (markup: string) =>
+  [...markup.matchAll(/<([a-zA-Z][\w-]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g)].map(m => ({
+    name: m[1].toLowerCase(),
+    attributes: attributes(m[2]),
+  }))
+
 function jsonBlock(html: string, id: string): JsonBlock {
-  const match = new RegExp(
-    `<script[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</script>`,
-  ).exec(html)
-  if (!match) return { found: false }
-  if (!/type="application\/json"/.test(match[0].slice(0, match[0].indexOf('>'))))
-    return { found: true, error: 'needs type="application/json"' }
-  try {
-    return { found: true, value: JSON.parse(match[1]) }
-  } catch (error) {
-    return { found: true, error: `isn't valid JSON (${(error as Error).message})` }
+  const withoutComments = html.replace(/<!--[\s\S]*?-->/g, '')
+  for (const m of withoutComments.matchAll(/<script\b((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/script\s*>/gi)) {
+    const attrs = attributes(m[1])
+    if (attrs.get('id') !== id) continue
+    if (attrs.get('type')?.toLowerCase() !== 'application/json') return { found: true, error: 'needs type="application/json"' }
+    try {
+      return { found: true, value: JSON.parse(m[2]) }
+    } catch (error) {
+      return { found: true, error: `isn't valid JSON (${(error as Error).message})` }
+    }
   }
+  return { found: false }
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/
+const isIsoDate = (value: string) => ISO_DATE.test(value) && !Number.isNaN(Date.parse(value))
 
 function metaProblems(meta: unknown): string[] {
   if (!isObject(meta)) return ['guide-meta must be a JSON object']
   const problems: string[] = []
   for (const field of ['subject', 'vocabulary', 'lastRefreshed'])
     if (typeof meta[field] !== 'string' || !meta[field]) problems.push(`guide-meta needs "${field}"`)
-  if (typeof meta.lastRefreshed === 'string' && Number.isNaN(Date.parse(meta.lastRefreshed)))
-    problems.push('guide-meta "lastRefreshed" must be an ISO date')
-  if (!Array.isArray(meta.repos) || meta.repos.length === 0) problems.push('guide-meta needs "repos", a non-empty list')
-  if (!Array.isArray(meta.sources)) problems.push('guide-meta needs "sources", a list')
+  if (typeof meta.lastRefreshed === 'string' && meta.lastRefreshed && !isIsoDate(meta.lastRefreshed))
+    problems.push('guide-meta "lastRefreshed" must be an ISO date, such as 2026-11-30T09:00:00Z')
+  const repos = Array.isArray(meta.repos) ? meta.repos : []
+  if (repos.length === 0 || !repos.every(repo => typeof repo === 'string' && repo))
+    problems.push('guide-meta needs "repos", a non-empty list of names')
+  if (!Array.isArray(meta.sources) || !meta.sources.every(source => typeof source === 'string'))
+    problems.push('guide-meta needs "sources", a list of links or keys')
   const watermarks = meta.watermarks
   if (!isObject(watermarks) || !isObject(watermarks.code))
     problems.push('guide-meta needs "watermarks.code", one commit per repo')
-  else if (Array.isArray(meta.repos))
-    for (const repo of meta.repos)
-      if (typeof watermarks.code[String(repo)] !== 'string')
-        problems.push(`guide-meta has no code watermark for ${String(repo)}`)
+  else
+    for (const repo of repos)
+      if (typeof repo === 'string' && typeof watermarks.code[repo] !== 'string')
+        problems.push(`guide-meta has no code watermark for ${repo}`)
   return problems
 }
 
@@ -97,12 +123,15 @@ function glossaryProblems(glossary: Record<string, unknown>): string[] {
 /** Every way the page breaks the contract; empty when it holds. */
 export function checkPage(html: string): string[] {
   const problems: string[] = []
+  const tags = tagsOf(markupOf(html))
 
-  const ids = [...html.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map(m => m[1])
+  const ids = tags.flatMap(tag => (tag.name === 'section' && tag.attributes.get('id')) || [])
+  for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i)))
+    problems.push(`more than one section has id "${id}"`)
   for (const section of SECTIONS)
     if (section.required && !ids.includes(section.id)) problems.push(`missing the required section #${section.id}`)
   const order = SECTIONS.map(s => s.id).filter(id => ids.includes(id))
-  const onPage = ids.filter(id => order.includes(id))
+  const onPage = [...new Set(ids)].filter(id => order.includes(id))
   if (onPage.join() !== order.join())
     problems.push(`sections are out of order: expected ${order.join(', ')}; found ${onPage.join(', ')}`)
 
@@ -121,8 +150,8 @@ export function checkPage(html: string): string[] {
   const glossary = glossaryBlock.value
   problems.push(...glossaryProblems(glossary))
 
-  const used = new Set([...html.matchAll(/\bdata-term="([^"]+)"/g)].map(m => m[1]))
-  for (const slug of used) if (!(slug in glossary)) problems.push(`data-term "${slug}" has no glossary entry`)
+  const used = new Set(tags.flatMap(tag => tag.attributes.get('data-term') || []))
+  for (const slug of used) if (!Object.hasOwn(glossary, slug)) problems.push(`data-term "${slug}" has no glossary entry`)
   for (const slug of Object.keys(glossary))
     if (!used.has(slug)) problems.push(`glossary "${slug}" is never used in a data-term on the page`)
 

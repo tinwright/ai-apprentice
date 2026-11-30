@@ -70,9 +70,51 @@ test('the meta block must exist, parse, and carry a code watermark for every rep
   expect(checkPage(page({ meta: '{ not json' }))[0]).toMatch(/^guide-meta isn't valid JSON/)
   const meta = JSON.stringify({ ...META, repos: ['owner/checkout', 'owner/web'], lastRefreshed: 'last week' })
   expect(checkPage(page({ meta }))).toEqual([
-    'guide-meta "lastRefreshed" must be an ISO date',
+    'guide-meta "lastRefreshed" must be an ISO date, such as 2026-11-30T09:00:00Z',
     'guide-meta has no code watermark for owner/web',
   ])
+})
+
+test('hover scripts, styles and comments that mention data-term are not read as terms or sections', () => {
+  const extras = [
+    `<script>document.querySelectorAll('[data-term="' + slug + '"]'); const t = \`<span data-term="\${s}">\`</script>`,
+    '<style>[data-term="ghost"] { color: red }</style>',
+    '<!-- <section id="history"></section> <span data-term="ghost"></span> -->',
+  ].join('\n')
+  expect(checkPage(page().replace('</body>', `${extras}</body>`))).toEqual([])
+})
+
+test('single-quoted and unquoted attributes count, data-id does not stand for id', () => {
+  const html = page()
+    .replace('<section id="anatomy">', "<section class='x' id='anatomy'>")
+    .replace('data-term="aggregate"', "data-term='aggregate'")
+    .replace('<script type="application/json" id="guide-meta">', "<script id=guide-meta type='application/json'>")
+  expect(checkPage(html)).toEqual([])
+  const decoy = page().replace('id="guide-meta"', 'data-id="guide-meta"')
+  expect(checkPage(decoy)).toContain('no <script type="application/json" id="guide-meta"> block')
+})
+
+test('a JSON block without the JSON type, a duplicate section and an inherited key are reported', () => {
+  expect(checkPage(page().replace('type="application/json" id="guide-meta"', 'id="guide-meta"'))).toEqual([
+    'guide-meta needs type="application/json"',
+  ])
+  expect(checkPage(page().replace('<section id="trace">', '<section id="anatomy"></section><section id="trace">'))).toContain(
+    'more than one section has id "anatomy"',
+  )
+  expect(checkPage(page({ terms: ['aggregate', 'cart-blob', 'constructor'] }))).toEqual([
+    'data-term "constructor" has no glossary entry',
+  ])
+})
+
+test('dates that parse but are not ISO, and repos that are not names, are reported', () => {
+  for (const lastRefreshed of ['11/30/2026', 'Nov 30 2026', '2026'])
+    expect(checkPage(page({ meta: JSON.stringify({ ...META, lastRefreshed }) }))).toEqual([
+      'guide-meta "lastRefreshed" must be an ISO date, such as 2026-11-30T09:00:00Z',
+    ])
+  expect(checkPage(page({ meta: JSON.stringify({ ...META, lastRefreshed: '2026-11-30' }) }))).toEqual([])
+  expect(checkPage(page({ meta: JSON.stringify({ ...META, repos: [{ name: 'x' }] }) }))).toContain(
+    'guide-meta needs "repos", a non-empty list of names',
+  )
 })
 
 test('without a glossary block the page says so and stops there', () => {

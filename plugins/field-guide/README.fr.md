@@ -2,7 +2,7 @@
 
 🇬🇧 [English](README.md) · 🇪🇸 [Español](README.es.md)
 
-Un guide de terrain pour une base de code que vous découvrez : son jargon rapproché du vocabulaire standard du domaine, des schémas de son fonctionnement, son histoire et sa direction, sur une seule page avec des définitions au survol, mise à jour au fil du code.
+Un guide de terrain pour une base de code que vous découvrez : son jargon mis en correspondance avec le vocabulaire standard du domaine, des schémas de son fonctionnement, son histoire et sa direction, sur une seule page avec des définitions au survol, que vous mettez à jour au fil du code.
 
 ## Installation
 
@@ -16,7 +16,7 @@ Dans Claude Code, ajoutez une fois la place de marché tinwright, puis installez
 ## Comment l'utiliser
 
 Dans le dépôt, tapez `/field-guide` suivi du sujet du guide, par exemple
-`/field-guide le service de paiement, dans ce dépôt et owner/web`. Si `/field-guide`
+`/field-guide le service de commande, dans ce dépôt et owner/web`. Si `/field-guide`
 n'apparaît pas dans la liste, tapez `/field-guide:field-guide`.
 
 Claude se met d'abord d'accord avec vous sur le sujet : quels dépôts, quels wiki, outil de suivi
@@ -38,10 +38,10 @@ Chaque affirmation renvoie à sa preuve : un fichier, un commit, un ticket ou un
 outil `check_page` vérifie la page avant sa publication, et un second Claude la relit à la
 lumière des recherches.
 
-Avec les Artifacts de claude.ai, elle est publiée comme une page privée que vous pouvez
-partager ; sinon, c'est un seul fichier HTML. Relancez `/field-guide` avec le lien de la page
-pour la mettre à jour : Claude ne lit que ce qui a changé depuis la dernière fois, et peut le
-faire selon un calendrier.
+Si votre session peut publier des Artifacts, c'est une page privée que vous pouvez partager ;
+sinon, c'est un seul fichier HTML. Relancez `/field-guide` avec le lien de la page pour la
+mettre à jour : Claude ne lit que ce qui a changé depuis la dernière fois. Il propose aussi de
+programmer cette mise à jour.
 
 Il se contente de lire : il ne publie, ne commente et ne modifie rien dans les sources, laisse
 de côté les conversations privées et ne met jamais de noms de code internes dans une recherche
