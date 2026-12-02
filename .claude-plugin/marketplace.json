@@ -124,6 +124,18 @@
         "desktop",
         "automation"
       ]
+    },
+    {
+      "name": "house-rules",
+      "source": "./plugins/house-rules",
+      "description": "Opinionated team workflow for GitHub: issue-first worktrees, draft PRs with a review guide, verified reviews, and working rules Claude follows every session.",
+      "category": "Mod",
+      "tags": [
+        "mod",
+        "skill",
+        "workflow",
+        "github"
+      ]
     }
   ]
 }
