@@ -114,6 +114,18 @@
       ]
     },
     {
+      "name": "session-orchestrator",
+      "source": "./plugins/session-orchestrator",
+      "description": "Keep watch over your other Claude desktop sessions: an hourly sweep reports only what changed, asks your pending decisions as question cards with a link on every item, and relays only your own answers.",
+      "category": "Skill",
+      "tags": [
+        "skill",
+        "sessions",
+        "desktop",
+        "automation"
+      ]
+    },
+    {
       "name": "house-rules",
       "source": "./plugins/house-rules",
       "description": "Opinionated team workflow for GitHub: issue-first worktrees, draft PRs with a review guide, verified reviews, and working rules Claude follows every session.",
