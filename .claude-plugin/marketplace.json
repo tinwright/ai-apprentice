@@ -112,6 +112,18 @@
         "documentation",
         "diagrams"
       ]
+    },
+    {
+      "name": "session-orchestrator",
+      "source": "./plugins/session-orchestrator",
+      "description": "Keep watch over your other Claude desktop sessions: an hourly sweep reports only what changed, asks your pending decisions as question cards with a link on every item, and relays only your own answers.",
+      "category": "Skill",
+      "tags": [
+        "skill",
+        "sessions",
+        "desktop",
+        "automation"
+      ]
     }
   ]
 }
