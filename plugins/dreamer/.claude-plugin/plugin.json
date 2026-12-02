@@ -1,0 +1,6 @@
+{
+  "name": "dreamer",
+  "displayName": "Dreamer",
+  "description": "A weekly pass that reads your Claude Code sessions and keeps Claude's memory notes accurate, small and backed by your own words, with a monthly audit of its own work.",
+  "author": { "name": "tinwright" }
+}
