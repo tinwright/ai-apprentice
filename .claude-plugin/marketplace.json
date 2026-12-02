@@ -124,6 +124,17 @@
         "workflow",
         "github"
       ]
+    },
+    {
+      "name": "dreamer",
+      "source": "./plugins/dreamer",
+      "description": "A weekly pass that reads your Claude Code sessions and keeps Claude's memory notes accurate, small and backed by your own words, with a monthly audit of its own work.",
+      "category": "Mod",
+      "tags": [
+        "mod",
+        "skill",
+        "memory"
+      ]
     }
   ]
 }
