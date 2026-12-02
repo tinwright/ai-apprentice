@@ -112,6 +112,7 @@ export function planSweep(stateText: string, sessions: Session[], now: Date): Pl
     '## Last seen activity',
     '',
     ...live.filter(s => s.lastActivityAt).map(s => `- ${s.sessionId} | ${s.lastActivityAt}`),
+    ...plan.gone.flatMap(id => (state.lastSeen.has(id) ? [`- ${id} | ${state.lastSeen.get(id)}`] : [])),
   ].join('\n')
   return plan
 }

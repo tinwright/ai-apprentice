@@ -69,10 +69,10 @@ test('a park with no date holds until the user lifts it', () => {
   expect(planSweep(state, SESSIONS, new Date('2027-06-01T00:00:00Z')).parked.map(p => p.until)).toEqual(['until Alex says'])
 })
 
-test('archived sessions count as gone, and the new last-seen section lists only live ones', () => {
+test('archived or unlisted sessions count as gone and keep their old last-seen time', () => {
   const plan = planSweep(STATE, SESSIONS.map(s => (s.sessionId === A ? { ...s, isArchived: true } : s)), NOW)
   expect(plan.gone).toContain(A)
-  expect(plan.lastSeenSection).not.toContain(A)
+  expect(plan.lastSeenSection).toContain(`- ${A} | 2026-12-02T13:00:00Z`)
   expect(plan.lastSeenSection).toContain(`- ${D} | 2026-12-02T15:01:00Z`)
 })
 
