@@ -46,6 +46,8 @@ const RESCAN_MS = 5 * 60_000
 const LONG_STRETCH_MS = 2 * 3_600_000
 // The most one $.fs.read takes: 4 MiB.
 const READ_LIMIT = 4 * 1024 * 1024
+// A missing jq gets installed and a slow one upgraded, so a failure is retried after this.
+const JQ_RETRY_MS = 6 * 3_600_000
 const METER_PX = 120
 
 // A rounded meter for surfaces that draw SVG: green, then amber past 70%, red past 90%, as levelColor.
@@ -75,6 +77,7 @@ const unreadSessions = atom({ plugin: 'current-affairs', key: 'unreadSessions' }
 const timelineBy = atom({ plugin: 'current-affairs', key: 'timelineBy' } as const, 'repo')
 
 type Cached = { mtimeMs: number; size: number; summary: Summary }
+type JqFailure = { mtimeMs: number; size: number; failedMs: number }
 
 // What the person set in the plugin's options (see register below).
 let titleConfig: TitleConfig = { source: 'github' }
@@ -182,6 +185,10 @@ async function scan($: EngineInterface) {
     const jq = `${$.plugin.root}/hooks/summarize.jq`
     // Transcripts up to what one $.fs.read takes are summarized here; longer ones need jq, and are
     // counted when it's missing so the pane can say so.
+    // A transcript jq failed on waits for a change or JQ_RETRY_MS before jq runs on it again, so one
+    // jq can't spend a minute of CPU on the same file every scan in every open session.
+    const jqFailures = ((await $.store.get('jqFailures')) ?? {}) as Record<string, JqFailure>
+    const freshFailures: Record<string, JqFailure> = {}
     let unread = 0
     await pool([...files, ...subagentFiles], PARALLEL, async file => {
       const hit = cache[file.path]
@@ -194,8 +201,19 @@ async function scan($: EngineInterface) {
         if (text !== undefined) fresh[file.path] = { mtimeMs: file.mtimeMs, size: file.size, summary: summarize(text) }
         return
       }
-      const run = await $.process.run(['jq', '-Rnc', '-f', jq, file.path], { timeoutMs: 60_000 }).catch(() => undefined)
+      const lastFailure = jqFailures[file.path]
+      const waitingFailure =
+        lastFailure &&
+        lastFailure.mtimeMs === file.mtimeMs &&
+        lastFailure.size === file.size &&
+        nowMs - lastFailure.failedMs < JQ_RETRY_MS
+          ? lastFailure
+          : undefined
+      const run = waitingFailure
+        ? undefined
+        : await $.process.run(['jq', '-Rnc', '-f', jq, file.path], { timeoutMs: 60_000 }).catch(() => undefined)
       if (!run || run.exitCode !== 0) {
+        freshFailures[file.path] = waitingFailure ?? { mtimeMs: file.mtimeMs, size: file.size, failedMs: nowMs }
         if (!('parent' in file)) unread += 1
         return
       }
@@ -205,6 +223,7 @@ async function scan($: EngineInterface) {
     })
     await $.state.set({ plugin: 'current-affairs', key: 'unreadSessions' }, unread)
     await $.store.set('summaries.v5', fresh)
+    await $.store.set('jqFailures', freshFailures)
     void $.store.delete('summaries.v4')
 
     const zone = await $.process.run(['date', '+%z']).catch(() => undefined)
