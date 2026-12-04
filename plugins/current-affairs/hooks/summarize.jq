@@ -27,7 +27,9 @@ reduce (inputs | fromjson? | select(type == "object")) as $r (
     | (if $r.timestamp then .hours[$r.timestamp[0:13]] += 1 | .slots[$r.timestamp | slot] = 1 else . end)
     | (if ($r.gitBranch // "") != "" and $r.gitBranch != "HEAD"
        then .branches[$r.gitBranch] += 1 else . end)
-    | ($r.message.content | prompt_text) as $t
+    # Only a prompt's first 20,000 characters are read: jq's regexes take minutes on a pasted
+    # log a megabyte long, and summarize.ts keeps the same cut so both read alike.
+    | ($r.message.content | prompt_text | .[0:20000]) as $t
     | if ($r.isMeta | not) and $t != "" and ($t | startswith("<") | not) then
         .prompts += 1
         | .prompt //= ($t | gsub("\\s+"; " ") | .[0:160])
