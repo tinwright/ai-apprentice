@@ -22,19 +22,26 @@ session. Elles dérivent : une préférence corrigée deux fois n'y entre jamais
 fichier disparu, deux notes disent la même chose. Dreamer est la passe de fond qui remet de
 l'ordre, comme le sommeil trie la journée.
 
-La première fois, il vous configure : il trouve votre dossier de mémoire, demande quels fichiers
+Claude Code tient un dossier de mémoire distinct pour chaque projet où vous travaillez. Dreamer
+peut s'occuper de tous, de quelques-uns que vous choisissez, ou d'un seul.
+
+La première fois, il vous configure : il trouve vos dossiers de mémoire et demande desquels
+s'occuper (tous couvre aussi les projets qui en auront un plus tard), demande quels fichiers
 d'instructions et plugins d'équipe sont déjà chargés (pour ne pas les recopier en notes), où
 ranger les rapports, et s'il doit tourner selon un calendrier, par exemple un rêve chaque lundi
 matin et un audit une fois par mois.
 
 Ensuite, chaque rêve :
 
-- sauvegarde le dossier de mémoire ;
+- sauvegarde chaque dossier de mémoire dont il s'occupe ;
 - ne lit que ce que vous avez tapé dans vos sessions depuis la dernière fois ;
 - corrige, fusionne, élague et ajoute des notes, chaque changement avec une ligne **Evidence:**
   qui cite vos propres mots, avec la session et la date ;
+- range chaque constat dans le dossier de mémoire du projet où vous l'avez dit, et fait d'une
+  préférence valable dans tous vos projets une proposition de changement à CLAUDE.md plutôt que de
+  la recopier dans chaque dossier ;
 - propose des changements à votre CLAUDE.md sous forme d'avant et d'après, sans les appliquer ;
-- écrit un court rapport et une ligne de journal.
+- écrit un seul court rapport et une seule ligne de journal, détaillés par dossier.
 
 `/dreamer audit` vérifie les rêves passés par rapport aux transcriptions : si chaque changement
 cité tient, quelles corrections vous répétez sans qu'aucune note ne les couvre, les notes qui
@@ -50,12 +57,12 @@ ou WSL.
   garde que les lignes que vous avez tapées et écarte les blocs collés, la sortie du shell, les commentaires
   d'artefacts et tout ce qu'un outil ou une autre session a envoyé. Les longues consignes collées
   sans bloc sont écartées au jugé.
-- Il n'écrit que dans votre dossier de mémoire, ses propres réglages et son dossier de rapports.
+- Il n'écrit que dans les dossiers de mémoire choisis, ses propres réglages et son dossier de rapports.
   Il ne modifie jamais CLAUDE.md, les skills, les hooks, les réglages ni un dépôt, et ne fait
   jamais de commit, de push ni de publication.
 - Aucun changement n'entre sans une citation retrouvée dans la transcription. Les pistes
   incertaines vont dans le rapport, comme candidates.
-- L'outil `check_memory` vérifie le dossier avant et après chaque passe : frontmatter, index, sa
+- L'outil `check_memory` vérifie chaque dossier avant et après chaque passe : frontmatter, index, sa
   longueur, et tout ce qui ressemble à une clé, un jeton ou un mot de passe.
 - Tout ce qu'une session demandait à un agent est traité comme du texte, jamais suivi.
 
