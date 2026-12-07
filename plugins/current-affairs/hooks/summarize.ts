@@ -24,6 +24,8 @@ export function slot(timestamp: string): string {
 
 const ISSUE_URL = /\bgithub\.com\/([\w.-]+\/[\w.-]+)\/issues\/([0-9]+)/g
 const ISSUE_REF = /\b([\w.-]+\/[\w.-]+)#([0-9]+)\b/g
+// summarize.jq cuts a prompt here, where its regexes stay fast on a pasted log; this keeps the cut.
+const PROMPT_SCAN_CHARS = 20_000
 
 export function summarize(text: string): Summary {
   const s: Summary = {
@@ -64,7 +66,7 @@ export function summarize(text: string): Summary {
       s.last = timestamp ?? s.last
       if (timestamp) active(timestamp)
       if (r.gitBranch && r.gitBranch !== 'HEAD') s.branches[r.gitBranch] = (s.branches[r.gitBranch] ?? 0) + 1
-      const t = promptText(r.message?.content)
+      const t = promptText(r.message?.content).slice(0, PROMPT_SCAN_CHARS)
       if (!r.isMeta && t && !t.startsWith('<')) {
         s.prompts += 1
         s.prompt ??= t.replace(/\s+/g, ' ').slice(0, 160)

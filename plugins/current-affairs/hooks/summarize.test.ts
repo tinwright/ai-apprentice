@@ -50,3 +50,10 @@ test('activity falls in 5-minute slots', async () => {
   expect(slot('2026-01-01T09:04:59Z')).toBe('2026-01-01T09:00')
   expect(slot('2026-01-01T09:55:00Z')).toBe('2026-01-01T09:55')
 })
+
+test('a pasted log is read only as far as summarize.jq reads it', async () => {
+  const log = `owner/repo-a#1 ${'x/y '.repeat(500_000)} owner/repo-b#2`
+  const s = summarize(lines({ type: 'user', timestamp: '2026-01-01T10:00:00Z', message: { content: log } }))
+  expect(s.prompts).toBe(1)
+  expect(s.mentions).toEqual({ 'owner/repo-a#1': 1 })
+})
