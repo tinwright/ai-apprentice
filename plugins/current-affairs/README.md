@@ -35,7 +35,7 @@ It only reads your local transcripts (`~/.claude/projects`), git, and GitHub thr
 ## What it needs
 
 - `git` on your `PATH`.
-- `jq` on your `PATH` for sessions whose transcript is over 4 MB. Without it, those sessions are left out and the pane says how many.
+- `jq` on your `PATH` for sessions whose transcript is over 4 MB. Without it, those sessions are left out and the pane says how many. With several sessions open, one at a time reads the transcripts, two long ones at once, and the others show what it found, so the list can be a few minutes behind.
 - `gh`, logged in, for issue titles and the PR trends. Project status also needs the `read:project` scope (`gh auth refresh -s read:project`). Without it, rows show the title alone, or `closed` once the issue is closed.
 
 ## Developing

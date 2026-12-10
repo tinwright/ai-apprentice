@@ -35,7 +35,7 @@ Il lit uniquement vos transcriptions locales (`~/.claude/projects`), git, et Git
 ## Prérequis
 
 - `git` dans votre `PATH`.
-- `jq` dans votre `PATH` pour les sessions dont la transcription dépasse 4 Mo. Sans lui, ces sessions sont omises et le volet indique combien.
+- `jq` dans votre `PATH` pour les sessions dont la transcription dépasse 4 Mo. Sans lui, ces sessions sont omises et le volet indique combien. Avec plusieurs sessions ouvertes, une seule à la fois lit les transcriptions, deux longues en parallèle, et les autres affichent ce qu'elle a trouvé : la liste peut donc avoir quelques minutes de retard.
 - `gh`, connecté, pour les titres des tickets et les tendances des pull requests. Le statut GitHub Projects demande aussi la portée `read:project` (`gh auth refresh -s read:project`). Sans elle, les lignes affichent le titre seul, ou `closed` une fois le ticket fermé.
 
 ## Développement
