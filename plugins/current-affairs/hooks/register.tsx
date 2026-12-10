@@ -160,16 +160,18 @@ let isScanInFlight = false
 // holds it. A store that can't be read or written means no claim, so a fault never adds scanners.
 // A Claude Code from before versioned store reads answers the bare value: it has no claim to
 // make, and scans as it always did.
-async function claimScan($: EngineInterface, nowMs: number): Promise<number | undefined> {
+// Answers when the claim runs out if it is this session's, and else when the holder's scan began,
+// where the store says.
+async function claimScan($: EngineInterface, nowMs: number): Promise<{ untilMs: number } | { scannedMs?: number }> {
   const untilMs = nowMs + SCAN_LEASE_MS
   try {
     const held = (await $.store.get('scanLease', { isVersioned: true })) as { value?: unknown; version?: unknown } | undefined
-    if (typeof held?.version !== 'number') return untilMs
-    if (isLeaseLive(held.value, nowMs)) return undefined
+    if (typeof held?.version !== 'number') return { untilMs }
+    if (isLeaseLive(held.value, nowMs)) return { scannedMs: held.value.untilMs - SCAN_LEASE_MS }
     const claim = await $.store.set('scanLease', { untilMs } satisfies ScanLease, { ifVersion: held.version })
-    return claim.isSet ? untilMs : undefined
+    return claim.isSet ? { untilMs } : {}
   } catch {
-    return undefined
+    return {}
   }
 }
 
@@ -234,7 +236,10 @@ async function scan($: EngineInterface) {
         if ((await $.clock.now()) >= untilMs) {
           const kept = cache[file.path]
           if (kept) summaries[file.path] = kept
-          if (lastFailure) failures[file.path] = lastFailure
+          if (lastFailure) {
+            failures[file.path] = lastFailure
+            if (!('parent' in file)) unread += 1
+          }
           return
         }
         const waitingFailure =
@@ -247,14 +252,13 @@ async function scan($: EngineInterface) {
         const run = waitingFailure
           ? undefined
           : await $.process.run(['jq', '-Rnc', '-f', jq, file.path], { timeoutMs: 60_000 }).catch(() => undefined)
-        if (!run || run.exitCode !== 0) {
+        try {
+          if (!run || run.exitCode !== 0) throw new Error('jq did not run to its end')
+          summaries[file.path] = { mtimeMs: file.mtimeMs, size: file.size, summary: JSON.parse(run.stdout) }
+        } catch {
           failures[file.path] = waitingFailure ?? { mtimeMs: file.mtimeMs, size: file.size, failedMs: nowMs }
           if (!('parent' in file)) unread += 1
-          return
         }
-        try {
-          summaries[file.path] = { mtimeMs: file.mtimeMs, size: file.size, summary: JSON.parse(run.stdout) }
-        } catch {}
       })
       await $.state.set({ plugin: 'current-affairs', key: 'unreadSessions' }, unread)
       await $.store.set('summaries.v5', summaries)
@@ -262,9 +266,9 @@ async function scan($: EngineInterface) {
       void $.store.delete('summaries.v4')
       return summaries
     }
-    const leaseUntilMs = await claimScan($, nowMs)
+    const claim = await claimScan($, nowMs)
     let fresh: Record<string, Cached>
-    if (leaseUntilMs !== undefined) fresh = await summarizeAll(leaseUntilMs)
+    if ('untilMs' in claim) fresh = await summarizeAll(claim.untilMs)
     else {
       // Another session holds the scan: draw from what it last stored, and write nothing.
       fresh = {}
@@ -326,7 +330,8 @@ async function scan($: EngineInterface) {
       })
     }
     await $.state.set({ plugin: 'current-affairs', key: 'sessions' }, list)
-    await $.state.set({ plugin: 'current-affairs', key: 'scannedAtMs' }, nowMs)
+    const scannedMs = 'untilMs' in claim ? nowMs : claim.scannedMs
+    if (scannedMs !== undefined) await $.state.set({ plugin: 'current-affairs', key: 'scannedAtMs' }, scannedMs)
     await refreshTrends($, list, nowMs, tzMinutes).catch(() => undefined)
     const found = await refreshTitles($, list, nowMs).catch(() => undefined)
     if (found) await $.state.set({ plugin: 'current-affairs', key: 'titles' }, found)

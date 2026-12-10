@@ -42,7 +42,7 @@ async function scanOnce($: Parameters<TestBody>[0], on: Parameters<TestBody>[1],
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', (_, e) => ({ value: { command: e.name } }))
-  on('ui.open', () => ({ value: { isPlaced: false } }))
+  on('ui.open', () => ({ value: { isPlaced: true as const } }))
   on('session.usage', () => ({ deny: 'no reading yet' }))
   on('fs.list', (_, e) => {
     if (e.path === '/home/.claude/projects') return { value: [{ name: '-w-repo-a', kind: 'dir', size: 0, mtimeMs: MTIME, isLink: false }] }
@@ -61,7 +61,7 @@ async function scanOnce($: Parameters<TestBody>[0], on: Parameters<TestBody>[1],
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await clock.settle()
   if (world.jqTakesMs) await clock.advance(world.jqTakesMs)
-  return { jqRuns, mostInFlight, sessions: (state.sessions ?? []) as WorkSession[], stored, scannedAtMs: state.scannedAtMs }
+  return { jqRuns, mostInFlight, sessions: (state.sessions ?? []) as WorkSession[], stored, scannedAtMs: state.scannedAtMs, hasList: 'sessions' in state }
 }
 
 test('a claim is live until its time, and anything else in its place is free to take', () => {
@@ -74,7 +74,7 @@ test('a claim is live until its time, and anything else in its place is free to 
 
 test('while another session holds the scan, this one runs no jq and draws from the stored summaries', async ($, on) => {
   const stored = { [`${FOLDER}/a.jsonl`]: { mtimeMs: MTIME - 5_000, size: LONG - 1, summary: SUMMARY } }
-  const { jqRuns, sessions, stored: after } = await scanOnce($, on, {
+  const { jqRuns, sessions, scannedAtMs, stored: after } = await scanOnce($, on, {
     long: ['a', 'b'],
     store: { scanLease: { untilMs: NOW + 60_000 }, 'summaries.v5': stored },
   })
@@ -83,6 +83,8 @@ test('while another session holds the scan, this one runs no jq and draws from t
   expect(sessions.map(session => session.id)).toEqual(['a'])
   expect(after['summaries.v5']).toEqual(stored)
   expect(after.scanLease).toEqual({ untilMs: NOW + 60_000 })
+  // The pane's "ago" counts from when the holder's scan began, not from this session's look.
+  expect(scannedAtMs).toBeLessThan(NOW)
 })
 
 test('a session that finds the scan free claims it, and runs jq two at a time', async ($, on) => {
@@ -99,9 +101,9 @@ test('a session that finds the scan free claims it, and runs jq two at a time', 
 })
 
 test('a store that refuses the claim leaves the scan to others', async ($, on) => {
-  const { jqRuns, scannedAtMs } = await scanOnce($, on, { long: ['a'], refuses: true })
+  const { jqRuns, hasList } = await scanOnce($, on, { long: ['a'], refuses: true })
 
-  expect(scannedAtMs).toBe(NOW)
+  expect(hasList).toBe(true)
   expect(jqRuns).toEqual([])
 })
 
