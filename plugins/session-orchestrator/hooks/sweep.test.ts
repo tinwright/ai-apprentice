@@ -92,8 +92,10 @@ test('the report links each session to read and ends with the section to write b
 test('plan_sweep reads the state file through the engine', async ($, on) => {
   on('tool.register', (_, e) => ({ value: { tool: `mcp__session-orchestrator__${e.name}` } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  // The tool reads today's date, so the parked session's date here is one that never comes.
+  const state = STATE.replace('| 2026-12-10', '| 9999-12-31')
   on('fs.read', (_$, e) =>
-    (e.path === '/state.md' ? { value: STATE } : { deny: 'no such file' }) as never,
+    (e.path === '/state.md' ? { value: state } : { deny: 'no such file' }) as never,
   )
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
 
