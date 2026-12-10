@@ -15,6 +15,7 @@ import {
   type Summary,
 } from './classify'
 import { closingIssue, computeTrends, direction, MIN_BASELINE_DAYS, mergeHistory, type History, type MergedPr } from './trends'
+import { isLeaseLive, type ScanLease } from './lease'
 import { pool } from './pool'
 import { isFinished, issueViewArgs, parseIssue, staleRefs, titleOf, type TitleConfig } from './titles'
 import { axis, axisSvg, buildTimeline, dailyBars, dailySvg, dayHours, DAYS, formatHours, hoursSvg, laneRuns, laneSvg, pickCellsPerDay, recentTotals, sinceBreak, cacheHitRate, TIMELINE_PX, EXPLORATION_COLOR, type Totals } from './timeline'
@@ -60,6 +61,11 @@ function meterSvg(percent: number): string {
     + '</svg>'
 }
 const PARALLEL = 6
+// jq reads a transcript of tens of megabytes on a whole core, so it gets a tighter limit of its own.
+const JQ_PARALLEL = 2
+// How long one session's claim on the scan lasts. Shorter than RESCAN_MS, so a lone session's
+// next tick always finds its own claim run out.
+const SCAN_LEASE_MS = RESCAN_MS - 15_000
 
 const sessions = atom({ plugin: 'current-affairs', key: 'sessions' } as const, [])
 const scannedAt = atom({ plugin: 'current-affairs', key: 'scannedAtMs' } as const, 0)
@@ -148,6 +154,27 @@ let turnStartUsd: number | undefined
 // A module variable, not state: a reload drops an in-flight scan, and this with it.
 let isScanInFlight = false
 
+// Claims the scan for this session. Every open session scans on its own timer, and the store is
+// the one thing they share: without the claim, each of them runs jq on the same changed
+// transcripts. A claim is left to run out, not released, because a reload can drop the scan that
+// holds it. A store that can't be read or written means no claim, so a fault never adds scanners.
+// A Claude Code from before versioned store reads answers the bare value: it has no claim to
+// make, and scans as it always did.
+// Answers when the claim runs out if it is this session's, and else when the holder's scan began,
+// where the store says.
+async function claimScan($: EngineInterface, nowMs: number): Promise<{ untilMs: number } | { scannedMs?: number }> {
+  const untilMs = nowMs + SCAN_LEASE_MS
+  try {
+    const held = (await $.store.get('scanLease', { isVersioned: true })) as { value?: unknown; version?: unknown } | undefined
+    if (typeof held?.version !== 'number') return { untilMs }
+    if (isLeaseLive(held.value, nowMs)) return { scannedMs: held.value.untilMs - SCAN_LEASE_MS }
+    const claim = await $.store.set('scanLease', { untilMs } satisfies ScanLease, { ifVersion: held.version })
+    return claim.isSet ? { untilMs } : {}
+  } catch {
+    return {}
+  }
+}
+
 async function scan($: EngineInterface) {
   if (isScanInFlight) return
   isScanInFlight = true
@@ -181,50 +208,76 @@ async function scan($: EngineInterface) {
     ).flat()
 
     const cache = ((await $.store.get('summaries.v5')) ?? {}) as Record<string, Cached>
-    const fresh: Record<string, Cached> = {}
-    const jq = `${$.plugin.root}/hooks/summarize.jq`
+    const jqFailures = ((await $.store.get('jqFailures')) ?? {}) as Record<string, JqFailure>
+    const all = [...files, ...subagentFiles]
+
     // Transcripts up to what one $.fs.read takes are summarized here; longer ones need jq, and are
     // counted when it's missing so the pane can say so.
-    // A transcript jq failed on waits for a change or JQ_RETRY_MS before jq runs on it again, so one
-    // jq can't spend a minute of CPU on the same file every scan in every open session.
-    const jqFailures = ((await $.store.get('jqFailures')) ?? {}) as Record<string, JqFailure>
-    const freshFailures: Record<string, JqFailure> = {}
-    let unread = 0
-    await pool([...files, ...subagentFiles], PARALLEL, async file => {
-      const hit = cache[file.path]
-      if (hit && hit.mtimeMs === file.mtimeMs && hit.size === file.size) {
-        fresh[file.path] = hit
-        return
+    // A transcript jq failed on waits for a change or JQ_RETRY_MS before jq runs on it again, so
+    // jq can't spend a minute of CPU on the same file every scan.
+    const summarizeAll = async (untilMs: number): Promise<Record<string, Cached>> => {
+      const summaries: Record<string, Cached> = {}
+      const long: typeof all = []
+      await pool(all, PARALLEL, async file => {
+        const hit = cache[file.path]
+        if (hit && hit.mtimeMs === file.mtimeMs && hit.size === file.size) summaries[file.path] = hit
+        else if (file.size > READ_LIMIT) long.push(file)
+        else {
+          const text = await $.fs.read(file.path).catch(() => undefined)
+          if (text !== undefined) summaries[file.path] = { mtimeMs: file.mtimeMs, size: file.size, summary: summarize(text) }
+        }
+      })
+      const jq = `${$.plugin.root}/hooks/summarize.jq`
+      const failures: Record<string, JqFailure> = {}
+      let unread = 0
+      await pool(long, JQ_PARALLEL, async file => {
+        const lastFailure = jqFailures[file.path]
+        // Past the claim another session may be scanning, so the rest keep their last summary.
+        if ((await $.clock.now()) >= untilMs) {
+          const kept = cache[file.path]
+          if (kept) summaries[file.path] = kept
+          if (lastFailure) {
+            failures[file.path] = lastFailure
+            if (!('parent' in file)) unread += 1
+          }
+          return
+        }
+        const waitingFailure =
+          lastFailure &&
+          lastFailure.mtimeMs === file.mtimeMs &&
+          lastFailure.size === file.size &&
+          nowMs - lastFailure.failedMs < JQ_RETRY_MS
+            ? lastFailure
+            : undefined
+        const run = waitingFailure
+          ? undefined
+          : await $.process.run(['jq', '-Rnc', '-f', jq, file.path], { timeoutMs: 60_000 }).catch(() => undefined)
+        try {
+          if (!run || run.exitCode !== 0) throw new Error('jq did not run to its end')
+          summaries[file.path] = { mtimeMs: file.mtimeMs, size: file.size, summary: JSON.parse(run.stdout) }
+        } catch {
+          failures[file.path] = waitingFailure ?? { mtimeMs: file.mtimeMs, size: file.size, failedMs: nowMs }
+          if (!('parent' in file)) unread += 1
+        }
+      })
+      await $.state.set({ plugin: 'current-affairs', key: 'unreadSessions' }, unread)
+      await $.store.set('summaries.v5', summaries)
+      await $.store.set('jqFailures', failures)
+      void $.store.delete('summaries.v4')
+      return summaries
+    }
+    const claim = await claimScan($, nowMs)
+    let fresh: Record<string, Cached>
+    if ('untilMs' in claim) fresh = await summarizeAll(claim.untilMs)
+    else {
+      // Another session holds the scan: draw from what it last stored, and write nothing.
+      fresh = {}
+      for (const file of all) {
+        const kept = cache[file.path]
+        if (kept) fresh[file.path] = kept
       }
-      if (file.size <= READ_LIMIT) {
-        const text = await $.fs.read(file.path).catch(() => undefined)
-        if (text !== undefined) fresh[file.path] = { mtimeMs: file.mtimeMs, size: file.size, summary: summarize(text) }
-        return
-      }
-      const lastFailure = jqFailures[file.path]
-      const waitingFailure =
-        lastFailure &&
-        lastFailure.mtimeMs === file.mtimeMs &&
-        lastFailure.size === file.size &&
-        nowMs - lastFailure.failedMs < JQ_RETRY_MS
-          ? lastFailure
-          : undefined
-      const run = waitingFailure
-        ? undefined
-        : await $.process.run(['jq', '-Rnc', '-f', jq, file.path], { timeoutMs: 60_000 }).catch(() => undefined)
-      if (!run || run.exitCode !== 0) {
-        freshFailures[file.path] = waitingFailure ?? { mtimeMs: file.mtimeMs, size: file.size, failedMs: nowMs }
-        if (!('parent' in file)) unread += 1
-        return
-      }
-      try {
-        fresh[file.path] = { mtimeMs: file.mtimeMs, size: file.size, summary: JSON.parse(run.stdout) }
-      } catch {}
-    })
-    await $.state.set({ plugin: 'current-affairs', key: 'unreadSessions' }, unread)
-    await $.store.set('summaries.v5', fresh)
-    await $.store.set('jqFailures', freshFailures)
-    void $.store.delete('summaries.v4')
+      await $.state.set({ plugin: 'current-affairs', key: 'unreadSessions' }, files.filter(file => jqFailures[file.path]).length)
+    }
 
     const zone = await $.process.run(['date', '+%z']).catch(() => undefined)
     const offset = zone?.stdout.trim().match(/^([+-])(\d\d)(\d\d)$/)
@@ -277,7 +330,8 @@ async function scan($: EngineInterface) {
       })
     }
     await $.state.set({ plugin: 'current-affairs', key: 'sessions' }, list)
-    await $.state.set({ plugin: 'current-affairs', key: 'scannedAtMs' }, nowMs)
+    const scannedMs = 'untilMs' in claim ? nowMs : claim.scannedMs
+    if (scannedMs !== undefined) await $.state.set({ plugin: 'current-affairs', key: 'scannedAtMs' }, scannedMs)
     await refreshTrends($, list, nowMs, tzMinutes).catch(() => undefined)
     const found = await refreshTitles($, list, nowMs).catch(() => undefined)
     if (found) await $.state.set({ plugin: 'current-affairs', key: 'titles' }, found)
