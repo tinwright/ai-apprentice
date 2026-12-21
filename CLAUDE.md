@@ -44,7 +44,8 @@ prefixes, and they read as official).
 - `skills/<skill>/SKILL.md` instead, or as well, for a skill.
 - `*.test.ts`: tests run by `claude plugin test`, with `test`, `expect` and `mock` from
   `claude-code/testing`. Test the real hooks through the engine's `$` (`$.command.run`,
-  `$.ui.mount`...), not mocks of the plugin's own functions.
+  `$.ui.mount`...), not mocks of the plugin's own functions. A skill-only plugin has no engine to load,
+  so its tests use `node:test` and run under Node.
 - `README.md`, `README.fr.md`, `README.es.md`: the first paragraph under the title is the
   description on the catalog site. Translations are France French and neutral Spanish.
 - `screenshot.png`, optional: the plugin's card image on the site.
@@ -55,7 +56,7 @@ For the hooks API, load Claude Code's plugin-authoring skill, or read the types 
 
 ```sh
 npm run check   # names, READMEs, tests, template leftovers, the marketplace, claude plugin validate, secrets
-npm test        # every plugin through the real engine
+npm test        # every plugin's tests, mods through the real engine
 ```
 
 CI runs both, and the private-data guard, which fails on company hosts, internal IDs and work

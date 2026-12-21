@@ -147,6 +147,18 @@
         "skill",
         "memory"
       ]
+    },
+    {
+      "name": "interface-review",
+      "source": "./plugins/interface-review",
+      "description": "A design critic for your interface: Claude uses it the way its users would, checks it against Nielsen, GOV.UK, Dieter Rams, WCAG and Tufte, and reports what gets in their way, with evidence and a fix for each problem.",
+      "category": "Skill",
+      "tags": [
+        "skill",
+        "design",
+        "usability",
+        "accessibility"
+      ]
     }
   ]
 }
