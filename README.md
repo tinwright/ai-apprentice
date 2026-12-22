@@ -28,7 +28,7 @@ choose **Enable auto-update**.
 npm install
 npm run create -- my-plugin --description "What it does, in one sentence."
 npm run check          # this workshop's rules, plus a scan for secrets
-npm test               # every plugin against the real engine
+npm test               # every plugin's tests, mods against the real engine
 claude --plugin-dir ./plugins/my-plugin   # try it without installing
 ```
 

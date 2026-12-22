@@ -1,0 +1,6 @@
+{
+  "name": "interface-review",
+  "displayName": "Interface Review",
+  "description": "A design critic for your interface: Claude uses it the way its users would, checks it against Nielsen, GOV.UK, Dieter Rams, WCAG and Tufte, and reports what gets in their way, with evidence and a fix for each problem.",
+  "author": { "name": "tinwright" }
+}
